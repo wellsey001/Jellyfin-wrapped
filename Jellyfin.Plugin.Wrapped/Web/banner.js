@@ -63,6 +63,7 @@
     loading = true;
     c.getJSON(c.getUrl('Wrapped/Banner')).then(function (data) {
       info = data; infoUser = uid; loading = false;
+      if (!data.show && window.console) console.info('JellyWrap banner hidden: ' + (data.reason || 'not ready'));
       place();
     }, function () { loading = false; infoUser = uid; info = null; });
   }

@@ -23,13 +23,9 @@ From 1 December (you can change this to October or November in the settings) to 
 with their hours, top show and personality, and an **Unwrap it** button. It only appears for people who have plays
 logged, and each person can dismiss it (it stays dismissed on that device for that year). In January it shows the year that just finished.
 
-The plugin adds one script line to the web client's `index.html` when Jellyfin starts, and takes it out
-again if you uninstall the plugin. If Jellyfin isn't allowed to write to that file, the log says so and
-gives you this line to add just before `</body>` yourself:
-
-```html
-<script plugin="JellyWrap" defer="defer" src="../Wrapped/banner.js"></script>
-```
+The plugin adds the banner script to the web client's page as Jellyfin serves it. No files are changed, so it
+works in read-only Docker containers and survives Jellyfin updates. If you have plays logged and still
+don't see it, check that the banner is turned on in the plugin settings.
 
 The banner appears in the web app and in apps that use the web client (the official Android app,
 desktop). TV apps and third-party clients that draw their own home screen won't show it.

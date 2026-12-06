@@ -88,7 +88,8 @@ public class WrappedController : ControllerBase
 
         if (!config.BannerEnabled || year is null)
         {
-            return Content(JsonSerializer.Serialize(new { show = false }, JsonOptions), "application/json");
+            var why = config.BannerEnabled ? $"banner starts in month {start}" : "banner turned off in settings";
+            return Content(JsonSerializer.Serialize(new { show = false, reason = why }, JsonOptions), "application/json");
         }
 
         var user = _userManager.GetUserById(me);
@@ -104,6 +105,7 @@ public class WrappedController : ControllerBase
         var payload = new
         {
             show = stats.Plays > 0,
+            reason = stats.Plays > 0 ? "ready" : $"no plays logged for {year.Value} yet",
             year = year.Value,
             hours = (int)Math.Round(stats.TotalMinutes / 60),
             topShow = stats.TopShows.FirstOrDefault()?.Name ?? stats.TopMovies.FirstOrDefault()?.Name,
