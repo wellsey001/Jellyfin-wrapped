@@ -1,8 +1,15 @@
 name: Build & release
 
+# Every push to main that changes the plugin publishes a new release
+# automatically (patch version + 1), then updates the Jellyfin plugin
+# repository manifest so servers see the update.
+# Releases you publish by hand on GitHub are built too.
+
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
   release:
     types: [published]
   pull_request:
@@ -10,6 +17,11 @@ on:
 
 permissions:
   contents: write
+
+# One release at a time, so two quick pushes can't grab the same version.
+concurrency:
+  group: build-${{ github.event_name == 'pull_request' && github.ref || 'release' }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -23,15 +35,30 @@ jobs:
 
       - name: Work out version
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            V="${GITHUB_REF_NAME#v}"
+          PUBLISH=false
+          if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            TAG="$GITHUB_REF_NAME"
+            PUBLISH=true
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+            LATEST=$(gh release list -R "$GITHUB_REPOSITORY" --limit 50 --json tagName -q '.[].tagName' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            LATEST="${LATEST:-v1.0.0}"
+            IFS=. read -r MA MI PA <<< "${LATEST#v}"
+            TAG="v${MA}.${MI}.$((PA + 1))"
+            PUBLISH=true
           else
-            V="0.0.${GITHUB_RUN_NUMBER}"
+            TAG="v0.0.${GITHUB_RUN_NUMBER}"
           fi
+          V="${TAG#v}"
           # Jellyfin wants four-part versions
           while [[ $(tr -cd '.' <<< "$V" | wc -c) -lt 3 ]]; do V="$V.0"; done
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "Version $V (tag $TAG, publish=$PUBLISH)"
 
       - name: Build
         run: |
@@ -54,24 +81,26 @@ jobs:
           name: wrapped-plugin
           path: ${{ steps.pkg.outputs.zip }}
 
-      - name: Create GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub release
+        if: steps.v.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${{ steps.pkg.outputs.zip }}" --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.pkg.outputs.zip }}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "${{ steps.pkg.outputs.zip }}" \
-              --title "JellyWrap $GITHUB_REF_NAME" --generate-notes
+            gh release create "$TAG" "${{ steps.pkg.outputs.zip }}" \
+              --target "$GITHUB_SHA" --title "JellyWrap $TAG" --generate-notes
           fi
 
       - name: Update plugin repository manifest
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.v.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
         run: |
-          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${{ steps.pkg.outputs.zip }}"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${{ steps.pkg.outputs.zip }}"
           REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if git ls-remote --exit-code --heads "$REMOTE" manifest >/dev/null; then
             git clone --branch manifest --depth 1 "$REMOTE" manifest-branch
@@ -79,10 +108,10 @@ jobs:
             mkdir manifest-branch && cd manifest-branch && git init -b manifest && git remote add origin "$REMOTE" && cd ..
           fi
           python3 scripts/update_manifest.py manifest-branch/manifest.json \
-            "${{ steps.v.outputs.version }}" "$URL" "${{ steps.pkg.outputs.md5 }}" "$GITHUB_REF_NAME"
+            "${{ steps.v.outputs.version }}" "$URL" "${{ steps.pkg.outputs.md5 }}" "$TAG"
           cd manifest-branch
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add manifest.json
-          git commit -m "Wrapped ${{ steps.v.outputs.version }}"
+          git commit -m "JellyWrap ${{ steps.v.outputs.version }}"
           git push origin manifest

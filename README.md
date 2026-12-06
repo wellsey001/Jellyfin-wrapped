@@ -44,7 +44,9 @@ desktop). TV apps and third-party clients that draw their own home screen won't 
 ## Install from your own plugin repository
 
 1. Push this repo to GitHub as `wellsey001/jellyfin-wrapped`.
-2. Publish a release on GitHub (Releases → Draft a new release → new tag `v1.0.0` → Publish).
+2. Push to `main`. Every push that changes the plugin publishes the next release automatically
+   (v1.0.2, v1.0.3…) and updates the plugin list, so Jellyfin shows it as an update.
+   Changes to `.md` files alone don't make a release.
    GitHub Actions then builds the plugin, attaches the zip to a release and
    writes `manifest.json` to the `manifest` branch.
 3. In Jellyfin, go to **Dashboard → Plugins → Repositories → +** and add:
