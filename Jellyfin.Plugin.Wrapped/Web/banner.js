@@ -18,7 +18,6 @@
     '#' + ID + ' .jw-icon{display:flex;color:#ffe08a;flex:none;animation:jwTwinkle 2.4s ease-in-out infinite}',
     '#' + ID + ' .jw-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}',
     '#' + ID + ' .jw-title{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.2}',
-    '#' + ID + ' .jw-sub{font-size:13px;color:rgba(255,255,255,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '#' + ID + ' .jw-go{position:relative;z-index:1;display:flex;align-items:center;gap:8px;flex:none;background:#fff;color:#4a2470;text-decoration:none;font-weight:800;font-size:14px;padding:0 20px;height:44px;border-radius:999px;transition:transform .15s}',
     '#' + ID + ' .jw-go:hover{transform:scale(1.05)}',
     '#' + ID + ' .jw-close{position:relative;z-index:1;background:none;border:0;color:rgba(255,255,255,.85);width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex:none}',
@@ -28,7 +27,7 @@
     '@keyframes jwTwinkle{50%{transform:rotate(18deg) scale(1.15)}}',
     '@keyframes jwIn{from{opacity:0;transform:translateY(-12px)}}',
     '@keyframes jwOut{to{opacity:0;transform:translateY(-12px);margin-bottom:-68px}}',
-    '@media (max-width:640px){#' + ID + '{gap:12px;padding:10px 4px 10px 16px}#' + ID + ' .jw-title{font-size:16px}#' + ID + ' .jw-sub{display:none}',
+    '@media (max-width:640px){#' + ID + '{gap:12px;padding:10px 4px 10px 16px}#' + ID + ' .jw-title{font-size:16px}',
     '#' + ID + ' .jw-go{background:none;color:#fff;padding:0 6px;text-decoration:underline;text-underline-offset:3px;font-size:13px}#' + ID + ' .jw-go svg{display:none}}',
     '@media (prefers-reduced-motion:reduce){#' + ID + ',#' + ID + '::after,#' + ID + ' .jw-icon{animation:none}}'
   ].join('');
@@ -86,16 +85,9 @@
     el.id = ID;
     el.setAttribute('role', 'region');
     el.setAttribute('aria-label', 'JellyWrap');
-    var bits = [];
-    if (info.hours) bits.push(info.hours.toLocaleString() + ' hours');
-    if (info.topShow) bits.push('top show ' + info.topShow);
-    if (info.personality) bits.push('you’re a ' + info.personality);
-    var sub = bits.length ? bits.join(', ') + '. See how your year stacked up.' : 'See how your year stacked up.';
-    sub = sub.charAt(0).toUpperCase() + sub.slice(1);
     el.innerHTML =
       '<div class="jw-icon">' + SPARK + '</div>' +
-      '<div class="jw-text"><div class="jw-title">Your ' + esc(info.year) + ' JellyWrap is ready!</div>' +
-      '<div class="jw-sub">' + esc(sub) + '</div></div>' +
+      '<div class="jw-text"><div class="jw-title">Your ' + esc(info.year) + ' JellyWrap is ready!</div></div>' +
       '<a class="jw-go" href="' + esc(client().getUrl('Wrapped') + '?year=' + info.year) + '">Unwrap it ' + ARROW + '</a>' +
       '<button class="jw-close" type="button" aria-label="Dismiss">' + CLOSE + '</button>';
     el.querySelector('.jw-close').addEventListener('click', function () {

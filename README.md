@@ -19,8 +19,7 @@ Requires **Jellyfin 12.x** (.NET 10).
 ## Home page banner
 
 From 1 December (you can change this to October or November in the settings) to the end of January, each user sees a full-width
-**"Your 2026 JellyWrap is ready!"** strip on the Jellyfin Home tab. It has a sweeping shine, a teaser line
-with their hours, top show and personality, and an **Unwrap it** button. It only appears for people who have plays
+**"Your 2026 JellyWrap is ready!"** strip on the Jellyfin Home tab. It has a sweeping shine and an **Unwrap it** button. It only appears for people who have plays
 logged, and each person can dismiss it (it stays dismissed on that device for that year). In January it shows the year that just finished.
 
 The plugin adds the banner script to the web client's page as Jellyfin serves it. No files are changed, so it
