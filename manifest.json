@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.0.2.0",
+        "changelog": "Release v1.0.2",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/wellsey001/Jellyfin-wrapped/releases/download/v1.0.2/wrapped_1.0.2.0.zip",
+        "checksum": "d1aac7db2f1a46fd47668ee4a3b18458",
+        "timestamp": "2026-12-06T22:30:18Z"
+      },
+      {
         "version": "1.0.1.0",
         "changelog": "Release v1.0.1",
         "targetAbi": "12.0.0.0",
