@@ -147,7 +147,7 @@ public class WrappedController : ControllerBase
 
         if (isAdmin)
         {
-            stats.Users = _userManager.Users
+            stats.Users = _userManager.GetUsers()
                 .Select(u => new UserOption { Id = u.Id, Name = u.Username })
                 .OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();

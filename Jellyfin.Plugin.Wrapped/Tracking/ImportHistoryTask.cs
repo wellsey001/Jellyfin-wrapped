@@ -43,7 +43,7 @@ public class ImportHistoryTask : IScheduledTask
 
     public Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
-        var users = _userManager.Users.ToList();
+        var users = _userManager.GetUsers().ToList();
         var includeMusic = Plugin.Instance?.Configuration.IncludeMusic ?? true;
         var added = 0;
 
