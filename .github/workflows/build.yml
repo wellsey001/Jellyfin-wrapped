@@ -1,0 +1,83 @@
+name: Build & release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Work out version
+        id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V="0.0.${GITHUB_RUN_NUMBER}"
+          fi
+          # Jellyfin wants four-part versions
+          while [[ $(tr -cd '.' <<< "$V" | wc -c) -lt 3 ]]; do V="$V.0"; done
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          dotnet publish Jellyfin.Plugin.Wrapped/Jellyfin.Plugin.Wrapped.csproj \
+            -c Release -o out \
+            -p:Version=${{ steps.v.outputs.version }} \
+            -p:AssemblyVersion=${{ steps.v.outputs.version }} \
+            -p:FileVersion=${{ steps.v.outputs.version }}
+
+      - name: Package
+        id: pkg
+        run: |
+          ZIP="wrapped_${{ steps.v.outputs.version }}.zip"
+          (cd out && zip -j "../$ZIP" Jellyfin.Plugin.Wrapped.dll)
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "md5=$(md5sum "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrapped-plugin
+          path: ${{ steps.pkg.outputs.zip }}
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.pkg.outputs.zip }}" \
+            --title "Wrapped $GITHUB_REF_NAME" --generate-notes
+
+      - name: Update plugin repository manifest
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${{ steps.pkg.outputs.zip }}"
+          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$REMOTE" manifest >/dev/null; then
+            git clone --branch manifest --depth 1 "$REMOTE" manifest-branch
+          else
+            mkdir manifest-branch && cd manifest-branch && git init -b manifest && git remote add origin "$REMOTE" && cd ..
+          fi
+          python3 scripts/update_manifest.py manifest-branch/manifest.json \
+            "${{ steps.v.outputs.version }}" "$URL" "${{ steps.pkg.outputs.md5 }}" "$GITHUB_REF_NAME"
+          cd manifest-branch
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Wrapped ${{ steps.v.outputs.version }}"
+          git push origin manifest

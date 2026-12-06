@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Jellyfin.Plugin.Wrapped</RootNamespace>
+    <AssemblyName>Jellyfin.Plugin.Wrapped</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.0.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Jellyfin 12.x (net10). Built against 12.0.0 so it loads on every 12.x server. -->
+    <PackageReference Include="Jellyfin.Controller" Version="12.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Model" Version="12.0.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Configuration\configPage.html" />
+    <None Remove="Web\wrapped.html" />
+    <None Remove="Web\banner.js" />
+    <EmbeddedResource Include="Configuration\configPage.html" LogicalName="Jellyfin.Plugin.Wrapped.Configuration.configPage.html" />
+    <EmbeddedResource Include="Web\wrapped.html" LogicalName="Jellyfin.Plugin.Wrapped.Web.wrapped.html" />
+    <EmbeddedResource Include="Web\banner.js" LogicalName="Jellyfin.Plugin.Wrapped.Web.banner.js" />
+  </ItemGroup>
+
+</Project>

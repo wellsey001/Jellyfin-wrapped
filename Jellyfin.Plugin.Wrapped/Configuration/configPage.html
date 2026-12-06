@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Wrapped</title>
+</head>
+<body>
+    <div id="WrappedConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
+        <div data-role="content">
+            <div class="content-primary">
+                <h2 class="sectionTitle">JellyWrap</h2>
+                <p>
+                    A yearly recap of what everyone watched. Each user opens their own at
+                    <a id="WrappedLink" is="emby-linkbutton" class="button-link" target="_blank" href="#">/Wrapped</a>
+                    while signed in to Jellyfin in the same browser.
+                </p>
+                <p>
+                    Plays are logged from the moment the plugin is installed. To include older plays, run
+                    <b>Dashboard → Scheduled Tasks → Wrapped → Import existing watch history</b>
+                    (approximate: Jellyfin only remembers the last time each item was played).
+                </p>
+
+                <form id="WrappedConfigForm">
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MinimumSecondsToCount">Minimum seconds watched to count as a play</label>
+                        <input id="MinimumSecondsToCount" name="MinimumSecondsToCount" type="number" is="emby-input" min="0" />
+                    </div>
+
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="ShowLeaderboardToEveryone" type="checkbox" is="emby-checkbox" />
+                            <span>Show the server leaderboard to every user (admins always see it)</span>
+                        </label>
+                    </div>
+
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="IncludeMusic" type="checkbox" is="emby-checkbox" />
+                            <span>Track music listening too</span>
+                        </label>
+                    </div>
+
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="CountImportedHistory" type="checkbox" is="emby-checkbox" />
+                            <span>Include imported (pre-install) history in stats</span>
+                        </label>
+                    </div>
+
+                    <h3 class="sectionTitle" style="margin-top:1.5em">Home page banner</h3>
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="BannerEnabled" type="checkbox" is="emby-checkbox" />
+                            <span>Show a "Your JellyWrap is ready!" banner on the Home tab (restart Jellyfin after changing)</span>
+                        </label>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="BannerStartMonth">Banner appears from</label>
+                        <select id="BannerStartMonth" is="emby-select">
+                            <option value="10">1 October</option>
+                            <option value="11">1 November</option>
+                            <option value="12">1 December</option>
+                        </select>
+                        <div class="fieldDescription">It stays up until the end of January, then shows the year just finished. Each person can dismiss it.</div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save</span>
+                        </button>
+                    </div>
+                </form>
+
+                <div style="margin-top:2em;">
+                    <button id="WrappedRemoveImported" is="emby-button" type="button" class="raised block emby-button">
+                        <span>Delete imported history</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                var pluginId = 'c5882123-52b0-48a1-9601-71c8faed3e87';
+                var page = document.querySelector('#WrappedConfigPage');
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    var link = page.querySelector('#WrappedLink');
+                    link.href = ApiClient.getUrl('Wrapped');
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        page.querySelector('#MinimumSecondsToCount').value = config.MinimumSecondsToCount;
+                        page.querySelector('#ShowLeaderboardToEveryone').checked = config.ShowLeaderboardToEveryone;
+                        page.querySelector('#IncludeMusic').checked = config.IncludeMusic;
+                        page.querySelector('#CountImportedHistory').checked = config.CountImportedHistory;
+                        page.querySelector('#BannerEnabled').checked = config.BannerEnabled;
+                        page.querySelector('#BannerStartMonth').value = String(config.BannerStartMonth);
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector('#WrappedConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.MinimumSecondsToCount = parseInt(page.querySelector('#MinimumSecondsToCount').value, 10) || 0;
+                        config.ShowLeaderboardToEveryone = page.querySelector('#ShowLeaderboardToEveryone').checked;
+                        config.IncludeMusic = page.querySelector('#IncludeMusic').checked;
+                        config.CountImportedHistory = page.querySelector('#CountImportedHistory').checked;
+                        config.BannerEnabled = page.querySelector('#BannerEnabled').checked;
+                        config.BannerStartMonth = parseInt(page.querySelector('#BannerStartMonth').value, 10) || 12;
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+                    return false;
+                });
+
+                page.querySelector('#WrappedRemoveImported').addEventListener('click', function () {
+                    if (!window.confirm('Delete all imported (pre-install) history? Live-tracked plays are kept.')) {
+                        return;
+                    }
+                    ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Wrapped/RemoveImported'), dataType: 'json' })
+                        .then(function (r) { Dashboard.alert('Removed ' + r.removed + ' imported plays.'); });
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>
