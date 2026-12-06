@@ -12,7 +12,7 @@
   var loading = false;
 
   var CSS = [
-    '#' + ID + '{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;min-height:68px;padding:10px 12px 10px 3.3%;margin:0 0 1em;box-sizing:border-box;',
+    '#' + ID + '{position:relative;z-index:2;overflow:hidden;display:flex;align-items:center;gap:16px;min-height:68px;padding:10px 12px 10px 3.3%;margin:0 0 1em;box-sizing:border-box;',
     'background:linear-gradient(90deg,#7b3fa0,#3b4fb0 55%,#0a6f9e);color:#fff;font-family:inherit;animation:jwIn .6s cubic-bezier(.2,.9,.3,1.2) both}',
     '#' + ID + '::after{content:"";position:absolute;top:0;bottom:0;left:-30%;width:30%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);animation:jwShine 3.2s ease-in-out infinite}',
     '#' + ID + ' .jw-icon{display:flex;color:#ffe08a;flex:none;animation:jwTwinkle 2.4s ease-in-out infinite}',
@@ -75,7 +75,7 @@
       var p = pages[i];
       if (p.classList.contains('hide') || p.offsetParent === null) continue;
       var tab = p.querySelector('#homeTab') || p.querySelector('.tabContent.is-active') || p;
-      var sections = tab.querySelector('.sections');
+      var sections = tab.querySelector('.homeSectionsContainer') || tab.querySelector('.sections');
       if (sections) return sections;
     }
     return null;
@@ -114,10 +114,13 @@
     }
     var target = homeTarget();
     if (!target) return;
-    if (existing && existing.nextSibling === target) return;
+    // Go INSIDE the sections container, as its first child. Other home-page
+    // plugins (e.g. Media Bar) push that container down below their own
+    // content, so the banner moves with it instead of being hidden behind them.
+    if (existing && existing.parentNode === target && target.firstElementChild === existing) return;
     if (existing) existing.parentNode.removeChild(existing);
     addStyles();
-    target.parentNode.insertBefore(build(), target);
+    target.insertBefore(build(), target.firstChild);
   }
 
   var pending = null;
