@@ -94,6 +94,9 @@ public sealed class WrappedStats
 
     public bool IncludesImported { get; set; }
 
+    /// <summary>Imported items that were marked as played in bulk: counted as titles, not as time.</summary>
+    public int BulkMarked { get; set; }
+
     public List<int> AvailableYears { get; set; } = new();
 
     /// <summary>Only filled in for admins, so they can view anyone's Wrapped.</summary>

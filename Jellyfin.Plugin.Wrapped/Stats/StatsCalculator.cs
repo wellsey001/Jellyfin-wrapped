@@ -6,6 +6,7 @@ namespace Jellyfin.Plugin.Wrapped.Stats;
 public static class StatsCalculator
 {
     private const int TopCount = 5;
+    private const double MinutesPerDay = 24 * 60;
 
     public static WrappedStats Build(
         IReadOnlyList<PlayRecord> all,
@@ -20,8 +21,14 @@ public static class StatsCalculator
             .Select(r => (Record: r, Local: ToLocal(r.PlayedAtUtc)))
             .ToList();
 
+        // Imported plays that were really "mark as played" in bulk: they don't
+        // count as viewing time, only as titles watched.
+        var bulk = FindBulkMarked(usable.Select(x => x.Record));
+        double Mins(IEnumerable<PlayRecord> records) => records.Where(r => !bulk.Contains(r)).Sum(r => r.WatchedSeconds) / 60.0;
+
         var yearRows = usable.Where(x => x.Local.Year == year).ToList();
         var mine = yearRows.Where(x => x.Record.UserId == userId).ToList();
+        var timed = mine.Where(x => !bulk.Contains(x.Record)).ToList();
 
         var stats = new WrappedStats
         {
@@ -29,6 +36,7 @@ public static class StatsCalculator
             UserId = userId,
             UserName = userName,
             IncludesImported = mine.Any(x => x.Record.Imported),
+            BulkMarked = mine.Count(x => bulk.Contains(x.Record)),
             AvailableYears = usable.Where(x => x.Record.UserId == userId)
                 .Select(x => x.Local.Year)
                 .Append(DateTime.Now.Year)
@@ -37,7 +45,7 @@ public static class StatsCalculator
                 .ToList()
         };
 
-        foreach (var (r, local) in mine)
+        foreach (var (r, local) in timed)
         {
             var minutes = r.WatchedSeconds / 60.0;
             stats.TotalMinutes += minutes;
@@ -67,10 +75,11 @@ public static class StatsCalculator
             {
                 Name = g.First().SeriesName ?? "Unknown show",
                 ImageItemId = g.First().SeriesId,
-                Minutes = g.Sum(r => r.WatchedSeconds) / 60.0,
+                Minutes = Mins(g),
                 Plays = g.Select(r => r.ItemId).Distinct().Count()
             })
             .OrderByDescending(s => s.Minutes)
+            .ThenByDescending(s => s.Plays)
             .ToList();
         stats.ShowsWatched = shows.Count;
         stats.TopShows = shows.Take(TopCount).ToList();
@@ -82,7 +91,7 @@ public static class StatsCalculator
             {
                 Name = g.First().Title,
                 ImageItemId = g.Key,
-                Minutes = g.Sum(r => r.WatchedSeconds) / 60.0,
+                Minutes = Mins(g),
                 Plays = g.Count()
             })
             .OrderByDescending(s => s.Plays)
@@ -96,10 +105,11 @@ public static class StatsCalculator
             .Select(g => new NamedStat
             {
                 Name = g.First().Artist,
-                Minutes = g.Sum(t => t.Record.WatchedSeconds) / 60.0,
+                Minutes = Mins(g.Select(t => t.Record)),
                 Plays = g.Count()
             })
             .OrderByDescending(s => s.Minutes)
+            .ThenByDescending(s => s.Plays)
             .Take(TopCount)
             .ToList();
 
@@ -109,15 +119,18 @@ public static class StatsCalculator
             .Select(g => new NamedStat
             {
                 Name = g.First().Genre,
-                Minutes = g.Sum(t => t.Record.WatchedSeconds) / 60.0,
+                Minutes = Mins(g.Select(t => t.Record)),
                 Plays = g.Count()
             })
             .OrderByDescending(s => s.Minutes)
+            .ThenByDescending(s => s.Plays)
             .Take(TopCount)
             .ToList();
 
-        var byDay = mine.GroupBy(x => x.Local.Date)
-            .Select(g => (Date: g.Key, Minutes: g.Sum(x => x.Record.WatchedSeconds) / 60.0))
+        // A day can't hold more than 24 hours, whatever the data says
+        // (e.g. two devices playing at once).
+        var byDay = timed.GroupBy(x => x.Local.Date)
+            .Select(g => (Date: g.Key, Minutes: Math.Min(MinutesPerDay, g.Sum(x => x.Record.WatchedSeconds) / 60.0)))
             .OrderBy(d => d.Date)
             .ToList();
         stats.DaysWatched = byDay.Count;
@@ -136,7 +149,7 @@ public static class StatsCalculator
 
             stats.LongestStreakDays = best;
 
-            var first = mine.MinBy(x => x.Local);
+            var first = timed.MinBy(x => x.Local);
             stats.FirstTitle = first.Record.Kind == "Episode" && !string.IsNullOrEmpty(first.Record.SeriesName)
                 ? $"{first.Record.SeriesName}: {first.Record.Title}"
                 : first.Record.Title;
@@ -151,7 +164,7 @@ public static class StatsCalculator
                 .Select(g => new LeaderboardEntry
                 {
                     Name = nameLookup(g.Key),
-                    Minutes = g.Sum(x => x.Record.WatchedSeconds) / 60.0,
+                    Minutes = Mins(g.Select(x => x.Record)),
                     Plays = g.Count(),
                     IsYou = g.Key == userId
                 })
@@ -167,6 +180,33 @@ public static class StatsCalculator
         }
 
         return stats;
+    }
+
+    /// <summary>
+    /// Finds imported plays that can't have been real viewing. Jellyfin only
+    /// remembers when each item was last marked played, so marking a season
+    /// as watched gives every episode the same moment. Two plays whose end
+    /// times are closer together than half the later item's runtime would
+    /// have to overlap, so both count as bulk marks.
+    /// </summary>
+    internal static HashSet<PlayRecord> FindBulkMarked(IEnumerable<PlayRecord> records)
+    {
+        var bulk = new HashSet<PlayRecord>();
+        foreach (var user in records.Where(r => r.Imported).GroupBy(r => r.UserId))
+        {
+            var list = user.OrderBy(r => r.PlayedAtUtc).ToList();
+            for (var i = 1; i < list.Count; i++)
+            {
+                var gapSeconds = (list[i].PlayedAtUtc - list[i - 1].PlayedAtUtc).TotalSeconds;
+                if (list[i].WatchedSeconds > 0 && gapSeconds < list[i].WatchedSeconds * 0.5)
+                {
+                    bulk.Add(list[i - 1]);
+                    bulk.Add(list[i]);
+                }
+            }
+        }
+
+        return bulk;
     }
 
     private static DateTime ToLocal(DateTime utc)

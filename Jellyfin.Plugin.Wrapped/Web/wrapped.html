@@ -559,14 +559,14 @@
           '<div class="kicker">Your number one show</div>' +
           imgTag(top.imageItemId, 'poster', 600) +
           '<h1>' + esc(top.name) + '</h1>' +
-          '<p class="muted">' + top.plays + ' episode' + (top.plays === 1 ? '' : 's') + ', ' + hours(top.minutes) + '. You couldn’t stay away.</p>' });
+          '<p class="muted">' + top.plays + ' episode' + (top.plays === 1 ? '' : 's') + (top.minutes >= 1 ? ', ' + hours(top.minutes) : '') + '. You couldn’t stay away.</p>' });
       }
       if (s.topShows.length > 1) {
         slides.push({ cls: 'g4', level: 2, emoji: ['📺', '🔥'], html:
           '<div class="kicker">Top shows</div><h2>' + s.showsWatched + ' shows on the go this year</h2>' +
           '<div class="list">' + s.topShows.map(function (x, i) {
             return '<div class="row"><div class="rank">' + (i + 1) + '</div>' + imgTag(x.imageItemId, 'thumb', 140) +
-              '<div><div class="t">' + esc(x.name) + '</div><div class="s">' + hours(x.minutes) + ' · ' + x.plays + ' eps</div></div></div>';
+              '<div><div class="t">' + esc(x.name) + '</div><div class="s">' + (x.minutes >= 1 ? hours(x.minutes) + ' · ' : '') + x.plays + ' eps</div></div></div>';
           }).join('') + '</div>' });
       }
       if (s.topMovies.length) {
@@ -574,7 +574,7 @@
           '<div class="kicker">Films</div><h2>' + s.movies + ' film' + (s.movies === 1 ? '' : 's') + ' watched</h2>' +
           '<div class="list">' + s.topMovies.map(function (x, i) {
             return '<div class="row"><div class="rank">' + (i + 1) + '</div>' + imgTag(x.imageItemId, 'thumb', 140) +
-              '<div><div class="t">' + esc(x.name) + '</div><div class="s">' + (x.plays > 1 ? 'Watched ' + x.plays + ' times' : hm(x.minutes)) + '</div></div></div>';
+              '<div><div class="t">' + esc(x.name) + '</div><div class="s">' + (x.plays > 1 ? 'Watched ' + x.plays + ' times' : x.minutes >= 1 ? hm(x.minutes) : 'Marked as watched') + '</div></div></div>';
           }).join('') + '</div>' });
       }
       if (s.topGenres.length) {
@@ -583,7 +583,7 @@
           '<div class="kicker">Your vibe</div><h2>You’re a ' + esc(s.topGenres[0].name) + ' person, apparently.</h2>' +
           '<div class="list">' + s.topGenres.map(function (x) {
             return '<div><div class="row" style="justify-content:space-between"><div class="t">' + esc(x.name) +
-              '</div><div class="s">' + hours(x.minutes) + '</div></div><div class="hbar"><i style="width:' + (x.minutes / gmax * 100) + '%"></i></div></div>';
+              '</div><div class="s">' + (x.minutes >= 1 ? hours(x.minutes) : x.plays + ' titles') + '</div></div><div class="hbar"><i style="width:' + (x.minutes / gmax * 100) + '%"></i></div></div>';
           }).join('') + '</div>' });
       }
 
@@ -660,7 +660,8 @@
     slides.push({ cls: 'g3', level: 1, confetti: !!s.plays, emoji: ['🎉', '📺'], html:
       '<div class="kicker">' + esc(s.userName) + '’s ' + s.year + ' Wrapped</div>' +
       '<h2>' + (s.plays ? 'That’s a wrap.' : 'Come back after a few binges.') + '</h2>' + tiles +
-      (s.includesImported ? '<p class="muted" style="font-size:13px">Includes imported history from before Wrapped was installed, so older numbers are estimates.</p>' : '') +
+      (s.includesImported ? '<p class="muted" style="font-size:13px">Includes imported history from before JellyWrap was installed, so older numbers are estimates.' +
+        (s.bulkMarked ? ' ' + s.bulkMarked.toLocaleString() + ' title' + (s.bulkMarked === 1 ? ' was' : 's were') + ' marked as watched in bulk, so they count towards your shows and films but not your hours.' : '') + '</p>' : '') +
       '<div class="controls" data-nonav>' +
       '<select id="yearSel" aria-label="Year">' + yearOpts + '</select>' +
       (userOpts ? '<select id="userSel" aria-label="User">' + userOpts + '</select>' : '') +
