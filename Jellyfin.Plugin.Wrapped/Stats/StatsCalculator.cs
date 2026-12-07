@@ -15,7 +15,8 @@ public static class StatsCalculator
         int year,
         bool includeImported,
         bool includeLeaderboard,
-        Func<Guid, string> nameLookup)
+        Func<Guid, string> nameLookup,
+        Func<Guid, int?>? episodeCount = null)
     {
         var usable = all.Where(r => includeImported || !r.Imported)
             .Select(r => (Record: r, Local: ToLocal(r.PlayedAtUtc)))
@@ -156,6 +157,17 @@ public static class StatsCalculator
             stats.FirstDate = first.Local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
+        var timedRecords = timed.Select(x => x.Record).ToList();
+        stats.Binge = FindBinge(timed);
+        (stats.AverageReleaseYear, stats.Oldest) = FindTimeMachine(mine.Select(x => x.Record));
+        stats.OnRepeat = FindOnRepeat(timedRecords);
+        stats.LeftOnRead = FindLeftOnRead(usable.Where(x => x.Record.UserId == userId && !bulk.Contains(x.Record)).ToList(), year, episodeCount);
+        stats.LateNight = FindLateNight(timed);
+        if (includeLeaderboard)
+        {
+            stats.Twin = FindTwin(yearRows.Where(x => !bulk.Contains(x.Record)).Select(x => x.Record).ToList(), userId, nameLookup);
+        }
+
         (stats.Personality, stats.PersonalityBlurb) = PickPersonality(stats);
 
         if (includeLeaderboard)
@@ -207,6 +219,202 @@ public static class StatsCalculator
         }
 
         return bulk;
+    }
+
+    private static Guid? ImageFor(PlayRecord r) => r.Kind == "Episode" ? r.SeriesId ?? r.ItemId : r.ItemId;
+
+    private static string LabelFor(PlayRecord r)
+        => r.Kind == "Episode" && !string.IsNullOrEmpty(r.SeriesName) ? $"{r.SeriesName}: {r.Title}" : r.Title;
+
+    private static string ShowKey(PlayRecord r) => r.SeriesId?.ToString() ?? r.SeriesName ?? "Unknown show";
+
+    private static Moment? FindBinge(List<(PlayRecord Record, DateTime Local)> timed)
+    {
+        var best = timed.Where(x => x.Record.Kind == "Episode")
+            .GroupBy(x => (Show: ShowKey(x.Record), Day: x.Local.Date))
+            .Select(g => (First: g.First().Record, Day: g.Key.Day, Episodes: g.Select(x => x.Record.ItemId).Distinct().Count()))
+            .OrderByDescending(b => b.Episodes)
+            .ThenBy(b => b.Day)
+            .FirstOrDefault();
+        if (best.First is null || best.Episodes < 3)
+        {
+            return null;
+        }
+
+        return new Moment
+        {
+            Name = best.First.SeriesName ?? "Unknown show",
+            ImageItemId = best.First.SeriesId,
+            Count = best.Episodes,
+            Date = best.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        };
+    }
+
+    private static (int? Average, Moment? Oldest) FindTimeMachine(IEnumerable<PlayRecord> records)
+    {
+        // One entry per film or show, so a long series doesn't drown everything out.
+        var titles = records.Where(r => r.Kind != "Song" && r.ProductionYear is > 1880)
+            .GroupBy(r => r.Kind == "Episode" ? ShowKey(r) : r.ItemId.ToString())
+            .Select(g => g.OrderBy(r => r.ProductionYear).First())
+            .ToList();
+        if (titles.Count < 3)
+        {
+            return (null, null);
+        }
+
+        var average = (int)Math.Round(titles.Average(r => r.ProductionYear!.Value));
+        var oldest = titles.OrderBy(r => r.ProductionYear).First();
+        return (average, new Moment
+        {
+            Name = oldest.Kind == "Episode" ? oldest.SeriesName ?? oldest.Title : oldest.Title,
+            ImageItemId = ImageFor(oldest),
+            Year = oldest.ProductionYear
+        });
+    }
+
+    private static Moment? FindOnRepeat(List<PlayRecord> records)
+    {
+        var best = records.Where(r => r.Kind is "Movie" or "Episode")
+            .GroupBy(r => r.ItemId)
+            .Select(g => (First: g.First(), Count: g.Count()))
+            .OrderByDescending(x => x.Count)
+            .FirstOrDefault();
+        if (best.First is null || best.Count < 2)
+        {
+            return null;
+        }
+
+        return new Moment { Name = LabelFor(best.First), ImageItemId = ImageFor(best.First), Count = best.Count };
+    }
+
+    private static List<Moment> FindLeftOnRead(List<(PlayRecord Record, DateTime Local)> history, int year, Func<Guid, int?>? episodeCount)
+    {
+        var result = new List<Moment>();
+        if (episodeCount is null)
+        {
+            return result;
+        }
+
+        var cutoff = DateTime.Now.AddDays(-21);
+        var candidates = history.Where(x => x.Record.Kind == "Episode" && x.Record.SeriesId.HasValue)
+            .GroupBy(x => x.Record.SeriesId!.Value)
+            .Select(g => (
+                SeriesId: g.Key,
+                Name: g.First().Record.SeriesName ?? "Unknown show",
+                Started: g.Min(x => x.Local),
+                Last: g.Max(x => x.Local),
+                Watched: g.Select(x => x.Record.ItemId).Distinct().Count()))
+            .Where(c => c.Started.Year == year && c.Watched <= 2 && c.Last < cutoff)
+            .OrderByDescending(c => c.Last)
+            .Take(10);
+
+        foreach (var c in candidates)
+        {
+            var total = episodeCount(c.SeriesId);
+            if (total is null || total.Value < c.Watched + 2)
+            {
+                continue;
+            }
+
+            result.Add(new Moment
+            {
+                Name = c.Name,
+                ImageItemId = c.SeriesId,
+                Count = c.Watched,
+                Total = total.Value,
+                Date = c.Last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            });
+            if (result.Count == 3)
+            {
+                break;
+            }
+        }
+
+        return result;
+    }
+
+    private static Moment? FindLateNight(List<(PlayRecord Record, DateTime Local)> timed)
+    {
+        var late = timed.Where(x => x.Local.Hour < 5)
+            .OrderByDescending(x => x.Local.TimeOfDay)
+            .FirstOrDefault();
+        if (late.Record is null)
+        {
+            return null;
+        }
+
+        return new Moment
+        {
+            Name = LabelFor(late.Record),
+            ImageItemId = ImageFor(late.Record),
+            Date = late.Local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Time = late.Local.ToString("HH:mm", CultureInfo.InvariantCulture)
+        };
+    }
+
+    private static TwinStat? FindTwin(List<PlayRecord> yearRecords, Guid userId, Func<Guid, string> nameLookup)
+    {
+        static Dictionary<string, double> Genres(IEnumerable<PlayRecord> rs) => rs
+            .SelectMany(r => r.Genres.Select(g => (Genre: g.ToLowerInvariant(), r.WatchedSeconds)))
+            .GroupBy(t => t.Genre)
+            .ToDictionary(g => g.Key, g => (double)g.Sum(t => t.WatchedSeconds));
+
+        static Dictionary<string, (string Name, Guid? Image, double Seconds)> Titles(IEnumerable<PlayRecord> rs) => rs
+            .Where(r => r.Kind is "Movie" or "Episode")
+            .GroupBy(r => r.Kind == "Episode" ? ShowKey(r) : r.ItemId.ToString())
+            .ToDictionary(
+                g => g.Key,
+                g => (g.First().Kind == "Episode" ? g.First().SeriesName ?? g.First().Title : g.First().Title, ImageFor(g.First()), (double)g.Sum(r => r.WatchedSeconds)));
+
+        static double Cosine(Dictionary<string, double> a, Dictionary<string, double> b)
+        {
+            var dot = a.Where(kv => b.ContainsKey(kv.Key)).Sum(kv => kv.Value * b[kv.Key]);
+            var na = Math.Sqrt(a.Values.Sum(v => v * v));
+            var nb = Math.Sqrt(b.Values.Sum(v => v * v));
+            return na > 0 && nb > 0 ? dot / (na * nb) : 0;
+        }
+
+        var byUser = yearRecords.GroupBy(r => r.UserId).ToDictionary(g => g.Key, g => g.ToList());
+        if (!byUser.TryGetValue(userId, out var mine) || byUser.Count < 2)
+        {
+            return null;
+        }
+
+        var myGenres = Genres(mine);
+        var myTitles = Titles(mine);
+        TwinStat? best = null;
+        double bestScore = 0;
+        foreach (var (otherId, theirs) in byUser)
+        {
+            if (otherId == userId)
+            {
+                continue;
+            }
+
+            var theirTitles = Titles(theirs);
+            var shared = myTitles.Keys.Intersect(theirTitles.Keys).ToList();
+            var genreScore = Cosine(myGenres, Genres(theirs));
+            var titleScore = myTitles.Count + theirTitles.Count - shared.Count > 0
+                ? (double)shared.Count / (myTitles.Count + theirTitles.Count - shared.Count)
+                : 0;
+            var score = (0.7 * genreScore) + (0.3 * Math.Min(1, titleScore * 3));
+            if (score <= bestScore)
+            {
+                continue;
+            }
+
+            bestScore = score;
+            var top = shared.OrderByDescending(k => myTitles[k].Seconds + theirTitles[k].Seconds).FirstOrDefault();
+            best = new TwinStat
+            {
+                Name = nameLookup(otherId),
+                MatchPercent = (int)Math.Round(Math.Clamp(score, 0, 1) * 100),
+                SharedTitle = top is null ? null : myTitles[top].Name,
+                SharedItemId = top is null ? null : myTitles[top].Image
+            };
+        }
+
+        return best is { MatchPercent: >= 10 } ? best : null;
     }
 
     private static DateTime ToLocal(DateTime utc)

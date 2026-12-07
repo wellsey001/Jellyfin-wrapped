@@ -125,6 +125,19 @@
   .slide.active .letters .c { animation: drop .7s cubic-bezier(.2,1.7,.4,1) both; animation-delay: calc(var(--i) * 45ms + .35s); }
   @keyframes drop { from { opacity: 0; transform: translateY(-60px) rotate(-25deg) scale(.5); } }
 
+  .quiz { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .quiz-opt { display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: left; background: rgba(255,255,255,.14); color: inherit;
+              border: 2px solid transparent; border-radius: 16px; padding: 10px; cursor: pointer; transition: transform .15s, border-color .2s, opacity .3s; min-height: 44px; }
+  .quiz-opt:hover { transform: translateY(-2px); }
+  .quiz-opt img, .quiz-opt .ph { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 10px; background: rgba(255,255,255,.12); }
+  .quiz-opt span { font-weight: 750; font-size: 14px; line-height: 1.2; }
+  .quiz.done .quiz-opt { pointer-events: none; opacity: .45; }
+  .quiz.done .quiz-opt.right { opacity: 1; border-color: #06d6a0; animation: tileIn .5s cubic-bezier(.2,1.5,.4,1); }
+  .quiz.done .quiz-opt.wrong { opacity: .8; border-color: #ef476f; animation: shake .4s; }
+  @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  .quiz-result { font-weight: 800; font-size: 18px; min-height: 1.4em; }
+  .side { display: flex; gap: 16px; align-items: center; }
+  .side .thumb { width: 96px; height: 144px; border-radius: 12px; }
   .crown { display: inline-block; margin-left: 6px; animation: wiggle 1.2s ease-in-out infinite; transform-origin: bottom center; }
   @keyframes wiggle { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg) translateY(-3px); } }
 
@@ -136,6 +149,10 @@
 
   .sound { position: absolute; z-index: 7; top: calc(env(safe-area-inset-top) + 24px); right: 14px; width: 40px; height: 40px; border-radius: 50%;
            border: 0; background: rgba(0,0,0,.28); color: #fff; display: flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer; backdrop-filter: blur(6px); }
+  .exit { position: absolute; z-index: 7; top: calc(env(safe-area-inset-top) + 24px); right: 62px; width: 40px; height: 40px; border-radius: 50%;
+          border: 0; background: rgba(0,0,0,.28); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(6px); }
+  .exit:hover { background: rgba(0,0,0,.45); }
+  .home-link { color: inherit; font-weight: 700; text-align: center; padding: 10px; }
   .sound i { display: block; width: 3px; height: 14px; border-radius: 2px; background: #fff; transform-origin: bottom; transform: scaleY(.3); }
   .sound.on i { animation: eq .9s ease-in-out infinite; }
   .sound.on i:nth-child(2) { animation-delay: -.3s; } .sound.on i:nth-child(3) { animation-delay: -.6s; } .sound.on i:nth-child(4) { animation-delay: -.15s; }
@@ -433,6 +450,11 @@
     return mi;
   }
 
+  // ---------- leaving ----------
+  function exitWrap() {
+    location.href = BASE + '/web/';
+  }
+
   // ---------- auth ----------
   function authHeader(token) {
     var h = 'MediaBrowser Client="Wrapped", Device="Browser", DeviceId="' + DEVICE_ID + '", Version="1.0.0"';
@@ -478,7 +500,7 @@
       '<input id="u" autocomplete="username" placeholder="Username" required>' +
       '<input id="p" type="password" autocomplete="current-password" placeholder="Password">' +
       '<div class="err" id="err">' + esc(message || '') + '</div>' +
-      '<button type="submit">Let’s go</button></form>';
+      '<button type="submit">Let’s go</button><a class="home-link" href="' + BASE + '/web/">Back to Jellyfin</a></form>';
     document.getElementById('login').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var body = JSON.stringify({ Username: document.getElementById('u').value, Pw: document.getElementById('p').value });
@@ -496,7 +518,7 @@
   function showError(msg) {
     root.className = 'center';
     root.innerHTML = '<div class="card"><h2>Well, that’s awkward</h2><p class="muted">' + esc(msg) +
-      '</p><button id="retry">Try again</button></div>';
+      '</p><button id="retry">Try again</button><a class="home-link" href="' + BASE + '/web/">Back to Jellyfin</a></div>';
     document.getElementById('retry').onclick = load;
   }
 
@@ -553,6 +575,34 @@
         }).join('') + '</div><div class="axis"><span>Jan</span><span>Biggest month: ' +
           new Date(2000, peakMonth, 1).toLocaleDateString(undefined, { month: 'long' }) + '</span><span>Dec</span></div></div>' });
 
+      var comps = [
+        { n: s.totalMinutes / (22 * 60), t: 'flights from London to Sydney' },
+        { n: s.totalMinutes / 686, t: 'runs of all three Lord of the Rings extended editions, back to back' },
+        { n: s.totalMinutes / (290 * 60), t: 'walks from Land\u2019s End to John o\u2019 Groats' },
+        { n: s.totalMinutes / 4, t: 'cups of tea (four minutes a brew)' }
+      ].filter(function (c) { return c.n >= 1; }).slice(0, 3);
+      if (comps.length) {
+        slides.push({ cls: 'g8', level: 1, emoji: ['✈️', '☕', '🥾', '💍'], html:
+          '<div class="kicker">What that time could have been</div>' +
+          '<h2>Instead of all that telly, you could have done\u2026</h2>' +
+          '<div class="list">' + comps.map(function (c) {
+            return '<div><div class="huge" style="font-size:clamp(44px,13vw,64px);animation:none">' + count(Math.floor(c.n)) + '</div><div class="t" style="font-size:17px">' + esc(c.t) + '</div></div>';
+          }).join('') + '</div>' +
+          '<p class="muted">But where\u2019s the fun in that?</p>' });
+      }
+
+      if (s.topShows.length >= 2) {
+        var options = s.topShows.slice(0, 4).map(function (x, k) { return { show: x, right: k === 0 }; });
+        options.sort(function () { return Math.random() - 0.5; });
+        slides.push({ cls: 'g6', level: 2, emoji: ['🤔', '❓'], html:
+          '<div class="kicker">Quick quiz</div><h2>What was your number one show?</h2>' +
+          '<div class="quiz" data-nonav data-answer="' + esc(s.topShows[0].name) + '">' + options.map(function (o) {
+            return '<button type="button" class="quiz-opt' + (o.right ? ' is-right' : '') + '">' +
+              (o.show.imageItemId ? '<img src="' + img(o.show.imageItemId, 300) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<div class="ph"></div>') +
+              '<span>' + esc(o.show.name) + '</span></button>';
+          }).join('') + '</div><div class="quiz-result" aria-live="polite"></div>' });
+      }
+
       if (s.topShows.length) {
         var top = s.topShows[0];
         slides.push({ cls: 'g3', level: 1, confetti: true, emoji: ['🥇', '📺', '⭐'], html:
@@ -569,6 +619,35 @@
               '<div><div class="t">' + esc(x.name) + '</div><div class="s">' + (x.minutes >= 1 ? hours(x.minutes) + ' · ' : '') + x.plays + ' eps</div></div></div>';
           }).join('') + '</div>' });
       }
+      if (s.binge) {
+        slides.push({ cls: 'g2', level: 2, emoji: ['📺', '🍕', '😵'], html:
+          '<div class="kicker">Binge-o-meter</div>' +
+          '<div class="huge">' + count(s.binge.count) + '</div>' +
+          '<h2>episodes of ' + esc(s.binge.name) + ' in one day.</h2>' +
+          '<div class="side">' + imgTag(s.binge.imageItemId, 'thumb', 300) +
+          '<p class="muted">' + esc(niceDate(s.binge.date)) + '. \u201cJust one more episode,\u201d you said. ' + (s.binge.count - 1) + ' times.</p></div>' });
+      }
+      if (s.onRepeat) {
+        slides.push({ cls: 'g3', level: 2, confetti: s.onRepeat.count >= 3, emoji: ['🔁', '📼'], html:
+          '<div class="kicker">On repeat</div>' +
+          imgTag(s.onRepeat.imageItemId, 'poster', 600) +
+          '<h2>' + esc(s.onRepeat.name) + '</h2>' +
+          '<p class="muted">You watched it ' + count(s.onRepeat.count) + ' times this year. ' +
+          (s.onRepeat.count >= 4 ? 'At this point you could do the voices.' : 'Once just wasn\u2019t enough.') + '</p>' });
+      }
+      if (s.leftOnRead && s.leftOnRead.length) {
+        var lor = s.leftOnRead[0];
+        slides.push({ cls: 'g7', level: 2, emoji: ['👀', '💔', '📭'], html:
+          '<div class="kicker">Left on read</div>' +
+          '<h2>' + esc(lor.name) + ' misses you.</h2>' +
+          '<div class="list">' + s.leftOnRead.map(function (x) {
+            return '<div class="row">' + imgTag(x.imageItemId, 'thumb', 140) +
+              '<div><div class="t">' + esc(x.name) + '</div><div class="s">' + x.count + ' of ' + x.total + ' episodes \u00b7 last seen ' +
+              esc(niceDate(x.date).replace(/^\w+, /, '')) + '</div></div></div>';
+          }).join('') + '</div>' +
+          '<p class="muted">Started with such promise. Never called. Never wrote.</p>' });
+      }
+
       if (s.topMovies.length) {
         slides.push({ cls: 'g6', level: 2, emoji: ['🍿', '🎬', '🎟️'], html:
           '<div class="kicker">Films</div><h2>' + s.movies + ' film' + (s.movies === 1 ? '' : 's') + ' watched</h2>' +
@@ -577,6 +656,18 @@
               '<div><div class="t">' + esc(x.name) + '</div><div class="s">' + (x.plays > 1 ? 'Watched ' + x.plays + ' times' : x.minutes >= 1 ? hm(x.minutes) : 'Marked as watched') + '</div></div></div>';
           }).join('') + '</div>' });
       }
+      if (s.averageReleaseYear && s.oldest) {
+        var age = new Date().getFullYear() - s.averageReleaseYear;
+        slides.push({ cls: 'g6', level: 2, emoji: ['⏳', '📼', '🕰️'], html:
+          '<div class="kicker">Time machine</div>' +
+          '<p class="muted">The average thing you watched came out in</p>' +
+          '<div class="huge">' + s.averageReleaseYear + '</div>' +
+          '<p class="muted">' + (age <= 3 ? 'Right up to date. Very trendy.' : age <= 15 ? 'A healthy mix of old and new.' : 'Proper vintage telly. Retro.') + '</p>' +
+          '<div class="side">' + imgTag(s.oldest.imageItemId, 'thumb', 300) +
+          '<div><div class="t" style="font-size:13px;text-transform:uppercase;letter-spacing:.1em;opacity:.8">Oldest thing you watched</div>' +
+          '<div class="t" style="font-size:20px;font-weight:850;margin-top:4px">' + esc(s.oldest.name) + '</div><div class="s">' + s.oldest.year + '</div></div></div>' });
+      }
+
       if (s.topGenres.length) {
         var gmax = s.topGenres[0].minutes || 1;
         slides.push({ cls: 'g5', level: 2, emoji: ['🎭', '😂', '😱', '💘'], html:
@@ -603,6 +694,19 @@
           return '<div class="' + (i === peakDay ? 'peak' : '') + '" style="height:' + Math.max(3, m / wmax * 100) + '%"></div>';
         }).join('') + '</div><div class="axis">' + wnames.map(function (n) { return '<span>' + n + '</span>'; }).join('') + '</div></div>' });
 
+      if (s.lateNight) {
+        var t = s.lateNight.time.split(':');
+        var hh = +t[0];
+        var lateLabel = (hh % 12 || 12) + ':' + t[1] + (hh < 12 ? 'am' : 'pm');
+        slides.push({ cls: 'g7', level: 3, emoji: ['🌙', '🦉', '😴'], html:
+          '<div class="kicker">The ' + (hh >= 3 ? '3am' : 'after-midnight') + ' club</div>' +
+          '<div class="huge" style="font-size:clamp(56px,18vw,88px)">' + esc(lateLabel) + '</div>' +
+          '<h2>' + esc(niceDate(s.lateNight.date)) + '. You were still up, watching\u2026</h2>' +
+          '<div class="side">' + imgTag(s.lateNight.imageItemId, 'thumb', 300) +
+          '<div class="t" style="font-size:20px;font-weight:850">' + esc(s.lateNight.name) + '</div></div>' +
+          '<p class="muted">Go to bed.</p>' });
+      }
+
       slides.push({ cls: 'g4', level: 3, emoji: ['🛋️', '🥱', '🍕'], html:
         '<div class="kicker">Your biggest day</div>' +
         '<h1>' + esc(niceDate(s.busiestDay)) + '</h1>' +
@@ -625,6 +729,16 @@
         '<div class="kicker">Your telly personality</div>' +
         '<div class="huge" style="font-size:clamp(48px,14vw,72px);animation:none">' + letters(s.personality) + '</div>' +
         '<p class="muted">' + esc(s.personalityBlurb) + '</p>' });
+
+      if (s.twin) {
+        slides.push({ cls: 'g5', level: 3, confetti: s.twin.matchPercent >= 70, emoji: ['👯', '💞', '🛋️'], html:
+          '<div class="kicker">Your telly twin</div>' +
+          '<h1>' + esc(s.twin.name) + '</h1>' +
+          '<div><div class="huge" style="font-size:clamp(56px,18vw,88px)">' + count(s.twin.matchPercent) + '%</div><div class="t" style="font-weight:800">taste match</div></div>' +
+          (s.twin.sharedTitle ? '<div class="side">' + imgTag(s.twin.sharedItemId, 'thumb', 300) +
+            '<p class="muted">You both couldn\u2019t get enough of <b>' + esc(s.twin.sharedTitle) + '</b>. Sofa date?</p></div>' :
+            '<p class="muted">Same vibes, different shows. Swap recommendations?</p>') });
+      }
 
       if (s.leaderboard && s.leaderboard.length > 1) {
         var you = s.yourRank;
@@ -665,7 +779,7 @@
       '<div class="controls" data-nonav>' +
       '<select id="yearSel" aria-label="Year">' + yearOpts + '</select>' +
       (userOpts ? '<select id="userSel" aria-label="User">' + userOpts + '</select>' : '') +
-      '<button id="replay">Replay</button></div>' });
+      '<button id="replay">Replay</button><button id="backHome">Back to Jellyfin</button></div>' });
 
     state.slides = slides;
   }
@@ -682,6 +796,7 @@
     }).join('');
     root.className = '';
     root.innerHTML = '<div id="stage"><div class="deck" id="deck"><div class="bars">' + bars + '</div>' +
+      '<button class="exit" id="exitBtn" type="button" data-nonav aria-label="Close JellyWrap"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
       '<button class="sound" id="sound" data-nonav aria-label="Mute music"><i></i><i></i><i></i><i></i></button>' +
       '<canvas id="confetti"></canvas>' +
       state.slides.map(function (sl, k) {
@@ -704,13 +819,33 @@
       go(ev.clientX - rect.left < rect.width / 3 ? -1 : 1);
     });
     document.getElementById('sound').onclick = function () { Music.toggle(); };
+    document.getElementById('exitBtn').onclick = exitWrap;
     Music.updateButton();
     var ys = document.getElementById('yearSel');
     if (ys) ys.onchange = function () { state.year = +ys.value; load(); };
     var us = document.getElementById('userSel');
     if (us) us.onchange = function () { state.userId = us.value; state.year = null; load(); };
+    Array.prototype.forEach.call(document.querySelectorAll('.quiz'), function (quiz) {
+      Array.prototype.forEach.call(quiz.querySelectorAll('.quiz-opt'), function (btn) {
+        btn.addEventListener('click', function () {
+          if (quiz.classList.contains('done')) return;
+          quiz.classList.add('done');
+          var right = btn.classList.contains('is-right');
+          btn.classList.add(right ? 'right' : 'wrong');
+          quiz.querySelector('.is-right').classList.add('right');
+          var result = quiz.parentNode.querySelector('.quiz-result');
+          result.textContent = right
+            ? 'Spot on! Tap on for the full story \u2192'
+            : 'Nope, it was ' + quiz.getAttribute('data-answer') + '. Tap on \u2192';
+          if (right) confetti();
+          Music.start();
+        });
+      });
+    });
     var rp = document.getElementById('replay');
     if (rp) rp.onclick = function () { Music.start(); go(-state.index); };
+    var bh = document.getElementById('backHome');
+    if (bh) bh.onclick = exitWrap;
     enterSlide(i);
   }
 
@@ -732,6 +867,7 @@
     if (!state.slides.length) return;
     if (e.key === 'ArrowRight' || e.key === ' ') { Music.start(); go(1); }
     if (e.key === 'ArrowLeft') go(-1);
+    if (e.key === 'Escape') exitWrap();
   });
 
   // swipe support

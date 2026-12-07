@@ -2,6 +2,8 @@ using System.Text.Json;
 using Jellyfin.Plugin.Wrapped.Configuration;
 using Jellyfin.Plugin.Wrapped.Data;
 using Jellyfin.Plugin.Wrapped.Stats;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,11 +29,13 @@ public class WrappedController : ControllerBase
 
     private readonly HistoryStore _store;
     private readonly IUserManager _userManager;
+    private readonly ILibraryManager _libraryManager;
 
-    public WrappedController(HistoryStore store, IUserManager userManager)
+    public WrappedController(HistoryStore store, IUserManager userManager, ILibraryManager libraryManager)
     {
         _store = store;
         _userManager = userManager;
+        _libraryManager = libraryManager;
     }
 
     [HttpGet]
@@ -145,7 +149,8 @@ public class WrappedController : ControllerBase
             year ?? DateTime.Now.Year,
             config.CountImportedHistory,
             isAdmin || config.ShowLeaderboardToEveryone,
-            id => _userManager.GetUserById(id)?.Username ?? "Someone who left");
+            id => _userManager.GetUserById(id)?.Username ?? "Someone who left",
+            CountEpisodes);
 
         if (isAdmin)
         {
@@ -169,6 +174,16 @@ public class WrappedController : ControllerBase
 
         var removed = _store.RemoveImported();
         return Content(JsonSerializer.Serialize(new { removed }, JsonOptions), "application/json");
+    }
+
+    private int? CountEpisodes(Guid seriesId)
+    {
+        if (_libraryManager.GetItemById(seriesId) is not Folder series)
+        {
+            return null;
+        }
+
+        return series.GetRecursiveChildren(i => i is Episode).Count;
     }
 
     private Guid CurrentUserId()

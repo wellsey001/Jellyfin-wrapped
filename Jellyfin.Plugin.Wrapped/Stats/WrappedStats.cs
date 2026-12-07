@@ -24,6 +24,37 @@ public sealed class LeaderboardEntry
     public bool IsYou { get; set; }
 }
 
+/// <summary>A single highlight: a title plus whichever details the slide needs.</summary>
+public sealed class Moment
+{
+    public string Name { get; set; } = string.Empty;
+
+    public Guid? ImageItemId { get; set; }
+
+    public int Count { get; set; }
+
+    public int Total { get; set; }
+
+    public int? Year { get; set; }
+
+    /// <summary>yyyy-MM-dd, local time.</summary>
+    public string? Date { get; set; }
+
+    /// <summary>HH:mm, local time.</summary>
+    public string? Time { get; set; }
+}
+
+public sealed class TwinStat
+{
+    public string Name { get; set; } = string.Empty;
+
+    public int MatchPercent { get; set; }
+
+    public string? SharedTitle { get; set; }
+
+    public Guid? SharedItemId { get; set; }
+}
+
 public sealed class UserOption
 {
     public Guid Id { get; set; }
@@ -87,6 +118,24 @@ public sealed class WrappedStats
     public string Personality { get; set; } = string.Empty;
 
     public string PersonalityBlurb { get; set; } = string.Empty;
+
+    /// <summary>Most episodes of one show in a single day.</summary>
+    public Moment? Binge { get; set; }
+
+    public int? AverageReleaseYear { get; set; }
+
+    public Moment? Oldest { get; set; }
+
+    /// <summary>Most re-watched film or episode.</summary>
+    public Moment? OnRepeat { get; set; }
+
+    /// <summary>Shows started this year and abandoned after an episode or two.</summary>
+    public List<Moment> LeftOnRead { get; set; } = new();
+
+    /// <summary>Latest-night play (midnight to 5am).</summary>
+    public Moment? LateNight { get; set; }
+
+    public TwinStat? Twin { get; set; }
 
     public List<LeaderboardEntry>? Leaderboard { get; set; }
 
